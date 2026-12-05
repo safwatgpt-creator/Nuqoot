@@ -1,0 +1,16 @@
+{
+  "name": "دفتر النقوط",
+  "short_name": "النقوط",
+  "description": "سجل النقوط للأفراح والمناسبات — من أعطاك ولمن أعطيت، وكم باقي عليك ترجع.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#0f5132",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
