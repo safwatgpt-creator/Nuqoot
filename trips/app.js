@@ -187,9 +187,11 @@
   }
 
   /* ---------- views ---------- */
+  function hue(name) { var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360; return h; }
+  function pill(name) { return '<span class="pill" style="--h:' + hue(name) + '">' + esc(name) + '</span>'; }
   function chips(list, isOn, attr, disabledFn) {
     return '<div class="chips">' + list.map(function (p) {
-      return '<button type="button" class="chip' + (isOn(p) ? ' on' : '') + '" ' + attr + '="' + esc(p) + '"' + (disabledFn && disabledFn(p) ? ' disabled' : '') + '>' + esc(p) + '</button>';
+      return '<button type="button" class="chip' + (isOn(p) ? ' on' : '') + '" style="--h:' + hue(p) + '" ' + attr + '="' + esc(p) + '"' + (disabledFn && disabledFn(p) ? ' disabled' : '') + '>' + esc(p) + '</button>';
     }).join('') + '</div>';
   }
   function newForm() { return { id: null, date: todayIso(), shift: '', driver: '', passengers: [] }; }
@@ -218,9 +220,9 @@
     html += '<div class="card"><h2>הנסיעות (' + sorted.length + ')</h2>';
     if (!sorted.length) html += '<div class="muted">עוד אין נסיעות. הוסף את הראשונה למעלה.</div>';
     sorted.forEach(function (t) {
-      html += '<div class="trip"><div><span class="d">' + esc(fmtDate(t.date)) + '</span><span class="s">משמרת ' + esc(t.shift) + '</span></div>' +
-        '<div><span class="k">נהג</span> ' + esc(t.driver) + '</div>' +
-        '<div><span class="k">נוסעים</span> ' + (t.passengers.length ? esc(t.passengers.join(', ')) : 'בלי נוסעים') + '</div><div class="row">' +
+      html += '<div class="trip" data-shift="' + esc(t.shift) + '"><div><span class="d">' + esc(fmtDate(t.date)) + '</span><span class="s">' + esc(t.shift) + '</span></div>' +
+        '<div class="tl"><span class="k">🚗 נהג</span> <span class="pill drv" style="--h:' + hue(t.driver) + '">' + esc(t.driver) + '</span></div>' +
+        '<div class="tl"><span class="k">👥 נוסעים</span> ' + (t.passengers.length ? t.passengers.map(pill).join(' ') : '<span class="muted">בלי נוסעים</span>') + '</div><div class="row">' +
         (confirmDel === t.id ? '<button type="button" class="btn sm danger" data-del-ok="' + esc(t.id) + '">אישור מחיקה</button><button type="button" class="btn sm ghost" data-del-no="1">בטל</button>'
           : '<button type="button" class="btn sm sec" data-edit="' + esc(t.id) + '">ערוך</button><button type="button" class="btn sm ghost" data-del="' + esc(t.id) + '">מחק</button>') +
         '</div></div>';
@@ -231,7 +233,7 @@
   function vPeople() {
     var html = '<div class="card"><h2>מי יכול לנהוג או לנסוע</h2>';
     state.people.forEach(function (p) {
-      html += '<div class="person"><b>' + esc(p) + '</b>' + (confirmRm === p
+      html += '<div class="person">' + pill(p) + (confirmRm === p
         ? '<span class="row" style="margin:0"><button type="button" class="btn sm danger" data-rm-ok="' + esc(p) + '">אישור הסרה</button><button type="button" class="btn sm ghost" data-rm-no="1">בטל</button></span>'
         : '<button type="button" class="btn sm ghost" data-rm="' + esc(p) + '">הסר</button>') + '</div>';
     });
