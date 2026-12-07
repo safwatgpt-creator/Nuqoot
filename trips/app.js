@@ -92,21 +92,22 @@
   }
   function parseBackup(text) {
     var o;
-    try { o = JSON.parse(text); } catch (e) { return { error: 'הטקסט לא נראה כמו קובץ גיבוי של היומן.' }; }
+    var a = String(text).indexOf('{'), z = String(text).lastIndexOf('}');
+    try { o = JSON.parse(a >= 0 && z > a ? String(text).slice(a, z + 1) : text); } catch (e) { return { error: 'הטקסט לא נראה כמו קובץ גיבוי של היומן.' }; }
     if (!o || !Array.isArray(o.trips) || !Array.isArray(o.people)) return { error: 'זה לא קובץ גיבוי של יומן הנסיעות.' };
     var bad = o.trips.filter(function (t) { return !validTrip(t); }).length;
     if (bad) return { error: 'בגיבוי יש ' + bad + ' נסיעות עם נתונים לא תקינים. לא ייבאתי כלום.' };
     return { people: o.people.filter(function (p) { return typeof p === 'string' && p; }), trips: o.trips.map(cleanTrip) };
   }
-  function backupName() { return 'trip-log-backup-' + todayIso() + '.json'; }
+  function backupName() { return 'trip-log-backup-' + todayIso() + '.txt'; }
   function markBackup() { meta.lastBackupAt = Date.now(); save(); }
 
   function doDownloadOrShare() {
     var text = makeBackup();
     var file = null;
-    try { file = new File([text], backupName(), { type: 'application/json' }); } catch (e) {}
+    try { file = new File([text], backupName(), { type: 'text/plain' }); } catch (e) {}
     if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      navigator.share({ files: [file], title: 'גיבוי יומן נסיעות' }).then(function () {
+      navigator.share({ files: [file], title: 'גיבוי יומן נסיעות', text: 'גיבוי יומן נסיעות ' + todayIso() }).then(function () {
         markBackup(); msg.backup = 'הגיבוי נשלח. שמור אותו בקבצים, ב-iCloud או שלח לעצמך במייל.'; msg.backupOk = true; render();
       }).catch(function (e) {
         if (e && e.name === 'AbortError') return;
@@ -118,13 +119,42 @@
   }
   function fallbackDownload(text) {
     try {
-      var blob = new Blob([text], { type: 'application/json' });
+      var blob = new Blob([text], { type: 'text/plain' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = backupName();
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       markBackup(); msg.backup = 'קובץ הגיבוי ירד למכשיר.'; msg.backupOk = true;
     } catch (e) { msg.backup = 'ההורדה נכשלה. השתמש ב"העתק כטקסט".'; msg.backupOk = false; }
     render();
+  }
+  function canShareFile(file) { return !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); }
+  function doEmail() {
+    var text = makeBackup();
+    var file = null;
+    try { file = new File([text], backupName(), { type: 'text/plain' }); } catch (e) {}
+    var subject = 'גיבוי יומן נסיעות ' + todayIso();
+    if (canShareFile(file)) {
+      navigator.share({ files: [file], title: subject, text: subject }).then(function () {
+        markBackup(); msg.backup = 'נפתח חלון השיתוף. בחר "Mail" כדי לשלוח את הקובץ למייל שלך. אם סגרת בלי לשלוח, לא נשלח כלום.'; msg.backupOk = true; render();
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        mailtoFallback(text, subject);
+      });
+      return;
+    }
+    mailtoFallback(text, subject);
+  }
+  function mailtoFallback(text, subject) {
+    /* mailto cannot attach files. Put the backup in the body when short, otherwise copy it and ask to paste. */
+    var body = text.length < 1500 ? text : 'הדבק כאן את הגיבוי (הוא הועתק ללוח).';
+    var copied = text.length >= 1500 ? legacyCopy(text) : true;
+    if (text.length >= 1500 && !copied && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).catch(function () {}); }
+    msg.backup = text.length < 1500
+      ? 'המכשיר לא תומך בשיתוף קובץ. נפתח מייל עם הגיבוי כטקסט בגוף ההודעה. אי אפשר לצרף קובץ דרך mailto.'
+      : 'המכשיר לא תומך בשיתוף קובץ, ו-mailto לא יכול לצרף קבצים. נפתח מייל ריק והגיבוי הועתק: הדבק אותו בגוף ההודעה ושלח. אם ההדבקה לא עבדה, חזור ללחוץ "העתק כטקסט".';
+    msg.backupOk = true;
+    render();
+    window.location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   }
   function doCopy() {
     var text = makeBackup();
@@ -219,11 +249,11 @@
     var p = persisted === true ? 'האחסון מסומן כקבוע: הדפדפן לא אמור למחוק אותו.' : persisted === false ? 'הדפדפן לא אישר אחסון קבוע. לכן חשוב לגבות לקובץ.' : '';
     var html = '<div class="card"><h2>גיבוי</h2><div class="muted">' + state.trips.length + ' נסיעות, ' + state.people.length + ' אנשים, ' + usageText() + '. גיבוי אחרון: ' + esc(last) + '.</div>' +
       (p ? '<div class="muted" style="margin-top:4px">' + p + '</div>' : '') +
-      '<div class="row"><button type="button" class="btn" id="b-share">שמור או שלח קובץ גיבוי</button><button type="button" class="btn sec" id="b-copy">העתק כטקסט</button></div>' +
-      '<div class="muted" style="margin-top:8px">בלחיצה על הכפתור הראשון נפתח חלון השיתוף של האייפון: אפשר לשמור בקבצים או ב-iCloud, או לשלוח לעצמך במייל או בוואטסאפ.</div>' +
+      '<div class="row"><button type="button" class="btn" id="b-email">שלח גיבוי למייל</button><button type="button" class="btn sec" id="b-share">שמור בקבצים</button><button type="button" class="btn sec" id="b-copy">העתק כטקסט</button></div>' +
+      '<div class="muted" style="margin-top:8px">"שלח גיבוי למייל" פותח את חלון השיתוף של האייפון עם קובץ גיבוי מצורף (.txt). בחר Mail ושלח לעצמך. "שמור בקבצים" שומר אותו ב-Files או ב-iCloud. כדי לשחזר: שמור את הקובץ מהמייל ל-Files, ואז בחר אותו בכפתור "בחר קובץ" למטה.</div>' +
       (msg.backup ? '<div class="' + (msg.backupOk ? 'ok' : 'err') + '" role="status">' + esc(msg.backup) + '</div>' : '') + '</div>';
     html += '<div class="card"><h2>שחזור</h2><div class="muted">בחר קובץ גיבוי, או הדבק את הטקסט שהעתקת.</div>' +
-      '<div class="row"><input type="file" id="i-file" accept=".json,application/json,text/plain"></div>' +
+      '<div class="row"><input type="file" id="i-file"></div>' +
       '<label class="lbl" for="i-text">או הדבק כאן</label><textarea id="i-text" placeholder="הדבק גיבוי"></textarea>' +
       '<div class="row"><button type="button" class="btn sec" id="i-check">בדוק את הגיבוי</button></div>';
     if (pending) {
@@ -285,6 +315,7 @@
     on('go-backup', function () { tab = 'backup'; render(); });
     on('snooze', function () { snooze = Date.now() + 864e5; try { localStorage.setItem('triplog.snooze', String(snooze)); } catch (e) {} render(); });
     on('b-share', doDownloadOrShare);
+    on('b-email', doEmail);
     on('b-copy', doCopy);
     var fi = $('i-file');
     if (fi) fi.onchange = function () {
@@ -310,7 +341,7 @@
   document.querySelectorAll('.tab').forEach(function (t) {
     t.onclick = function () { tab = t.getAttribute('data-tab'); confirmDel = null; confirmRm = null; render(); window.scrollTo(0, 0); };
   });
-  window.__triplog = { get state() { return state; }, parseBackup: parseBackup, makeBackup: makeBackup };
+  window.__triplog = { get state() { return state; }, parseBackup: parseBackup, makeBackup: makeBackup, doEmail: doEmail };
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () {});
   boot();
 })();
