@@ -156,6 +156,22 @@
     render();
     window.location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   }
+  function doDrive() {
+    var text = makeBackup();
+    var file = null;
+    try { file = new File([text], backupName(), { type: 'text/plain' }); } catch (e) {}
+    if (canShareFile(file)) {
+      navigator.share({ files: [file], title: 'גיבוי יומן נסיעות' }).then(function () {
+        markBackup(); msg.backup = 'חלון השיתוף נסגר. אם בחרת Drive, הקובץ עלה ל-Drive. האפליקציה לא יכולה לבדוק את זה, תבדוק ב-Drive שהקובץ ' + backupName() + ' שם.'; msg.backupOk = true; render();
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        fallbackDownload(text);
+      });
+      return;
+    }
+    msg.backup = 'המכשיר הזה לא מאפשר לשתף קובץ. הורדתי את הקובץ: פתח אותו והעלה ל-Drive ידנית.'; msg.backupOk = false;
+    fallbackDownload(text);
+  }
   function doCopy() {
     var text = makeBackup();
     function done(ok) { if (ok) markBackup(); msg.backup = ok ? 'הגיבוי הועתק. הדבק אותו בהודעה או במייל לעצמך.' : 'ההעתקה נחסמה. סמן את הטקסט למטה והעתק ידנית.'; msg.backupOk = ok; render(); }
@@ -251,8 +267,8 @@
     var p = persisted === true ? 'האחסון מסומן כקבוע: הדפדפן לא אמור למחוק אותו.' : persisted === false ? 'הדפדפן לא אישר אחסון קבוע. לכן חשוב לגבות לקובץ.' : '';
     var html = '<div class="card"><h2>גיבוי</h2><div class="muted">' + state.trips.length + ' נסיעות, ' + state.people.length + ' אנשים, ' + usageText() + '. גיבוי אחרון: ' + esc(last) + '.</div>' +
       (p ? '<div class="muted" style="margin-top:4px">' + p + '</div>' : '') +
-      '<div class="row"><button type="button" class="btn" id="b-email">שלח גיבוי למייל</button><button type="button" class="btn sec" id="b-share">שמור בקבצים</button><button type="button" class="btn sec" id="b-copy">העתק כטקסט</button></div>' +
-      '<div class="muted" style="margin-top:8px">"שלח גיבוי למייל" פותח את חלון השיתוף של האייפון עם קובץ גיבוי מצורף (.txt). בחר Mail ושלח לעצמך. "שמור בקבצים" שומר אותו ב-Files או ב-iCloud. כדי לשחזר: שמור את הקובץ מהמייל ל-Files, ואז בחר אותו בכפתור "בחר קובץ" למטה.</div>' +
+      '<div class="row"><button type="button" class="btn" id="b-email">שלח גיבוי למייל</button><button type="button" class="btn sec" id="b-drive">שמור ב-Google Drive</button><button type="button" class="btn sec" id="b-share">שמור בקבצים</button><button type="button" class="btn sec" id="b-copy">העתק כטקסט</button></div>' +
+      '<div class="muted" style="margin-top:8px">"שלח גיבוי למייל" פותח את חלון השיתוף של האייפון עם קובץ גיבוי מצורף (.txt). בחר Mail ושלח לעצמך. "שמור בקבצים" שומר אותו ב-Files או ב-iCloud. "שמור ב-Google Drive" פותח את אותו חלון: בחר את האייקון של Drive (צריך את אפליקציית Google Drive מותקנת ומחוברת; אם הוא לא מופיע, לחץ \"עוד\" ובחר אותו). כדי לשחזר: שמור את הקובץ מהמייל ל-Files, ואז בחר אותו בכפתור "בחר קובץ" למטה.</div>' +
       (msg.backup ? '<div class="' + (msg.backupOk ? 'ok' : 'err') + '" role="status">' + esc(msg.backup) + '</div>' : '') + '</div>';
     html += '<div class="card"><h2>שחזור</h2><div class="muted">בחר קובץ גיבוי, או הדבק את הטקסט שהעתקת.</div>' +
       '<div class="row"><input type="file" id="i-file"></div>' +
@@ -318,6 +334,7 @@
     on('snooze', function () { snooze = Date.now() + 864e5; try { localStorage.setItem('triplog.snooze', String(snooze)); } catch (e) {} render(); });
     on('b-share', doDownloadOrShare);
     on('b-email', doEmail);
+    on('b-drive', doDrive);
     on('b-copy', doCopy);
     var fi = $('i-file');
     if (fi) fi.onchange = function () {
