@@ -226,6 +226,7 @@
     html += '<div class="card" id="formcard"><h2>' + (f.id ? 'עריכת נסיעה' : 'נסיעה חדשה') + '</h2>' +
       '<label class="lbl" for="f-date">תאריך</label><input type="date" id="f-date" value="' + esc(f.date) + '">' +
       '<span class="lbl">משמרת</span>' + chips(SHIFTS, function (s) { return f.shift === s; }, 'data-shift') +
+      (state.people.length ? '' : '<div class="banner" id="nop"><b>עוד אין אנשים ברשימה.</b> כדי לתעד נסיעה צריך קודם להוסיף את מי שנוסע איתך.<div class="row"><button type="button" class="btn" id="go-people">הוסף אנשים</button></div></div>') +
       '<span class="lbl">נהג</span>' + chips(state.people, function (p) { return f.driver === p; }, 'data-driver') +
       '<span class="lbl">נוסעים</span>' + chips(state.people, function (p) { return f.passengers.indexOf(p) >= 0; }, 'data-pass', function (p) { return p === f.driver; }) +
       '<div class="muted" style="margin-top:6px">אפשר לבחור כמה נוסעים. הנהג לא יכול להיות גם נוסע.</div>' +
@@ -246,15 +247,19 @@
     return html + '</div>';
   }
 
+  var personMsg = '';
+  function usedCount(p) { var n = state.trips.filter(function (t) { return t.driver === p || t.passengers.indexOf(p) >= 0; }).length; return n ? ' (מופיע ב-' + n + ' נסיעות, הן יישארו)' : ''; }
   function vPeople() {
-    var html = '<div class="card"><h2>מי יכול לנהוג או לנסוע</h2>';
+    var html = '<div class="card"><h2>מי יכול לנהוג או לנסוע (' + state.people.length + ')</h2>';
+    if (!state.people.length) html += '<div class="banner"><b>הרשימה ריקה.</b> הקלד שם בשורה למטה ולחץ "הוסף". הרשימה נשמרת רק במכשיר הזה.</div>';
     state.people.forEach(function (p) {
       html += '<div class="person">' + pill(p) + (confirmRm === p
-        ? '<span class="row" style="margin:0"><button type="button" class="btn sm danger" data-rm-ok="' + esc(p) + '">אישור הסרה</button><button type="button" class="btn sm ghost" data-rm-no="1">בטל</button></span>'
-        : '<button type="button" class="btn sm ghost" data-rm="' + esc(p) + '">הסר</button>') + '</div>';
+        ? '<span class="row" style="margin:0"><span class="muted">למחוק את ' + esc(p) + '?' + usedCount(p) + '</span><button type="button" class="btn sm danger" data-rm-ok="' + esc(p) + '">כן, מחק</button><button type="button" class="btn sm ghost" data-rm-no="1">בטל</button></span>'
+        : '<button type="button" class="btn sm ghost" data-rm="' + esc(p) + '">מחק</button>') + '</div>';
     });
-    html += '<div class="pad" style="margin-top:12px"><input type="text" id="np" placeholder="שם חדש" aria-label="שם חדש" value="' + esc(newPerson) + '"><button type="button" class="btn" id="add-person">הוסף</button></div>' +
-      '<div class="muted" style="margin-top:8px">הסרה מהרשימה לא משנה נסיעות שכבר תועדו.</div></div>';
+    html += '<div class="pad" style="margin-top:12px"><input type="text" id="np" placeholder="שם חדש" aria-label="שם חדש" value="' + esc(newPerson) + '"><button type="button" class="btn" id="add-person">הוסף שם</button></div>' +
+      (personMsg ? '<div class="err" role="alert">' + esc(personMsg) + '</div>' : '') +
+      '<div class="muted" style="margin-top:8px">מחיקה מהרשימה לא משנה נסיעות שכבר תועדו.</div></div>';
     return html;
   }
 
@@ -320,16 +325,18 @@
 
     var np = $('np');
     function addPerson() {
-      var n = (np.value || '').trim(); if (!n) return;
-      if (state.people.indexOf(n) < 0) { state.people.push(n); save(); }
-      newPerson = ''; render();
+      var n = (np.value || '').trim().replace(/\s+/g, ' ');
+      if (!n) { personMsg = 'הקלד שם קודם.'; render(); return; }
+      if (state.people.indexOf(n) >= 0) { personMsg = 'השם כבר קיים ברשימה.'; render(); return; }
+      state.people.push(n); save(); personMsg = ''; newPerson = ''; render();
     }
     if (np) { np.oninput = function () { newPerson = np.value; }; np.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }; }
     on('add-person', addPerson);
-    each('[data-rm]', 'data-rm', function (p) { confirmRm = p; render(); });
+    each('[data-rm]', 'data-rm', function (p) { confirmRm = p; personMsg = ''; render(); });
     each('[data-rm-no]', 'data-rm-no', function () { confirmRm = null; render(); });
     each('[data-rm-ok]', 'data-rm-ok', function (p) { state.people = state.people.filter(function (x) { return x !== p; }); if (form.driver === p) form.driver = ''; form.passengers = form.passengers.filter(function (x) { return x !== p; }); confirmRm = null; save(); render(); });
 
+    on('go-people', function () { tab = 'people'; render(); });
     on('go-backup', function () { tab = 'backup'; render(); });
     on('snooze', function () { snooze = Date.now() + 864e5; try { localStorage.setItem('triplog.snooze', String(snooze)); } catch (e) {} render(); });
     on('b-share', doDownloadOrShare);

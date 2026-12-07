@@ -76,3 +76,4 @@ input[type=date]{max-width:240px}
 .btn.danger{background:var(--red)}
 .tab.on{color:#2563eb}
 .tab.on .ico{transform:scale(1.15)}
+.pad .btn{white-space:nowrap}.person{flex-wrap:wrap}
