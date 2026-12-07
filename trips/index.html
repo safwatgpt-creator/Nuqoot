@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="יומן נסיעות">
+<title>יומן נסיעות</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar"><h1>יומן נסיעות לעבודה</h1><div id="count"></div></header>
+  <main id="view"></main>
+  <nav id="tabbar">
+    <button type="button" class="tab" data-tab="trips"><span class="ico">🚗</span><span>נסיעות</span></button>
+    <button type="button" class="tab" data-tab="people"><span class="ico">👥</span><span>אנשים</span></button>
+    <button type="button" class="tab" data-tab="backup"><span class="ico">💾</span><span>גיבוי</span></button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
